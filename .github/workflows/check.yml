@@ -1,0 +1,36 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.13
+          tofu_wrapper: false
+      - name: Install Conftest and verify its checksum
+        env:
+          VERSION: 0.62.0
+          SHA256: 284231908e4cf66d156e5577c3eee2f67d9f2edf2521fa2309e0df1969f871e5
+        run: |
+          curl -sSfL -o /tmp/conftest.tar.gz "https://github.com/open-policy-agent/conftest/releases/download/v${VERSION}/conftest_${VERSION}_Linux_x86_64.tar.gz"
+          echo "${SHA256}  /tmp/conftest.tar.gz" | sha256sum --check
+          sudo tar -xzf /tmp/conftest.tar.gz -C /usr/local/bin conftest
+      - name: Run all checks
+        run: make check
